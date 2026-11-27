@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Printzone - Tax Invoice Generator</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body class="theme-red font-inter">
+
+  <!-- TOP ACTION TOOLBAR (Hidden during print) -->
+  <header class="app-toolbar no-print">
+    <div class="toolbar-brand">
+      <div class="brand-badge">PZ</div>
+      <div class="brand-text">
+        <span class="app-title">Printzone Invoicer</span>
+        <span class="app-subtitle">Garment Tax Invoice System</span>
+      </div>
+    </div>
+
+    <div class="toolbar-actions">
+      <!-- Quick Load Sample Button -->
+      <button type="button" id="btnLoadSample" class="btn btn-secondary" title="Load sample invoice matching physical bill photo (Bill #62)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        Sample Bill #62
+      </button>
+
+      <button type="button" id="btnNewInvoice" class="btn btn-secondary" title="Start new invoice (Ctrl+N)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        New Invoice
+      </button>
+
+      <button type="button" id="btnSaveInvoice" class="btn btn-secondary" title="Save current invoice to local storage (Ctrl+S)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+        Save Bill
+      </button>
+
+      <button type="button" id="btnSaveAndNext" class="btn btn-secondary" title="Save this invoice and increment number for next bill">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline><path d="M19 12H5"></path></svg>
+        Save &amp; Next (+1)
+      </button>
+
+      <button type="button" id="btnHistory" class="btn btn-secondary" title="View past invoices">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+        History <span id="historyCountBadge" class="badge">0</span>
+      </button>
+
+      <!-- Paper size toggle -->
+      <div class="select-group">
+        <label for="paperSizeSelect">Paper:</label>
+        <select id="paperSizeSelect" class="toolbar-select">
+          <option value="a4" selected>A4 Sheet</option>
+          <option value="a5">A5 Sheet</option>
+        </select>
+      </div>
+
+      <!-- Theme toggle -->
+      <div class="select-group">
+        <label for="themeSelect">Color:</label>
+        <select id="themeSelect" class="toolbar-select">
+          <option value="theme-red" selected>Authentic Red Ink</option>
+          <option value="theme-mono">Monochrome Black</option>
+        </select>
+      </div>
+
+      <!-- Primary Print Button -->
+      <button type="button" id="btnPrint" class="btn btn-primary" title="Print invoice or save as PDF (Ctrl+P)">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+        Print / Save PDF
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN WRAPPER -->
+  <main class="page-container">
+    
+    <!-- INVOICE SHEET (The print area) -->
+    <div id="invoiceSheet" class="invoice-sheet a4-page">
+      <div class="invoice-outer-border">
+
+        <!-- 1. TOP HEADER BLOCK (Spacious 2-Row Layout matching physical bill book) -->
+        <header class="invoice-header">
+          <!-- Top Row: GSTIN (Left), TAX INVOICE (Center), Cell (Right) -->
+          <div class="header-top-bar">
+            <div class="header-gstin">
+              <span class="label">GSTIN :</span>
+              <input type="text" id="sellerGstin" class="field-edit inline-field gstin-field" value="33DGZPS0613R1ZM" spellcheck="false" title="Seller GSTIN">
+            </div>
+            <div class="header-doc-title">
+              <h1>TAX INVOICE</h1>
+            </div>
+            <div class="header-cell">
+              <div class="cell-line"><span class="label">Cell :</span> 98433 25289</div>
+              <div class="cell-line">90039 66933</div>
+            </div>
+          </div>
+
+          <!-- Main Row: Brand Lockup (Left) & Postal Address (Right) -->
+          <div class="header-main-row">
+            <div class="brand-lockup">
+              <!-- Vintage crest monogram matching photo -->
+              <div class="brand-emblem" aria-hidden="true">
+                <svg viewBox="0 0 60 60" width="46" height="46" class="emblem-svg">
+                  <rect x="2" y="2" width="56" height="56" rx="6" fill="#d9381e" stroke="#ab2328" stroke-width="2"/>
+                  <text x="50%" y="68%" text-anchor="middle" font-family="'Cinzel', 'Times New Roman', serif" font-size="34" font-weight="700" fill="#ffffff" letter-spacing="1">P</text>
+                </svg>
+              </div>
+              <div class="brand-titles">
+                <div class="brand-name">
+                  <span class="brand-part-1">Print</span><span class="brand-part-2">zone</span>
+                </div>
+                <div class="brand-tagline">Quality Garment Printers</div>
+              </div>
+            </div>
+
+            <div class="header-address-block">
+              <div class="addr-line">3/361, Alankaatu Pudur,</div>
+              <div class="addr-line">Kulathupalayam Bus Stop,</div>
+              <div class="addr-line">Uthukuli Road,</div>
+              <div class="addr-line city-pin">TIRUPUR - 641 607.</div>
+            </div>
+          </div>
+        </header>
+
+        <!-- 2. CUSTOMER & METADATA GRID (Two-Column Split Box) -->
+        <section class="invoice-meta-grid">
+          <!-- Left Column: Customer Details (To M/s.) -->
+          <div class="meta-col-left">
+            <div class="to-prefix-row">
+              <div class="to-label-stack">
+                <span class="to-label">To</span>
+                <span class="ms-label">M/s.</span>
+              </div>
+              <div class="customer-inputs-wrapper">
+                <!-- Autocomplete input with dropdown -->
+                <div class="autocomplete-container">
+                  <input type="text" id="customerName" class="field-edit dotted-line client-name-field" placeholder="Client Name (e.g. Gus Clothing Pvt Ltd)" list="customerList" autocomplete="off" spellcheck="false">
+                  <datalist id="customerList"></datalist>
+                </div>
+                <input type="text" id="customerAddress" class="field-edit dotted-line" placeholder="Division / Address (e.g. Printing Division)" spellcheck="false">
+                <input type="text" id="customerCity" class="field-edit dotted-line" placeholder="City / Delivery Location" spellcheck="false">
+              </div>
+            </div>
+            <div class="customer-gstin-row">
+              <span class="label">GSTIN :</span>
+              <input type="text" id="customerGstin" class="field-edit dotted-line gstin-input" placeholder="Client GSTIN" spellcheck="false">
+            </div>
+          </div>
+
+          <!-- Right Column: 4 Stacked Rows -->
+          <div class="meta-col-right">
+            <!-- Row 1: Invoice No & Date -->
+            <div class="meta-row meta-row-split">
+              <div class="meta-field-cell">
+                <span class="label">INVOICE NO.</span>
+                <input type="text" id="invoiceNumber" class="field-edit inv-no-field" value="63" spellcheck="false">
+              </div>
+              <div class="meta-field-cell date-cell">
+                <span class="label">Date :</span>
+                <input type="text" id="invoiceDate" class="field-edit inv-date-field" placeholder="DD.MM.YY" spellcheck="false">
+              </div>
+            </div>
+
+            <!-- Row 2: D.C. No. -->
+            <div class="meta-row">
+              <div class="meta-field-cell full-width">
+                <span class="label">D.C. No.</span>
+                <input type="text" id="dcNumber" class="field-edit full-field" placeholder="" spellcheck="false">
+              </div>
+            </div>
+
+            <!-- Row 3: No. -->
+            <div class="meta-row">
+              <div class="meta-field-cell full-width">
+                <span class="label">No.</span>
+                <input type="text" id="refNumber" class="field-edit full-field" placeholder="" spellcheck="false">
+              </div>
+            </div>
+
+            <!-- Row 4: Tamil Nadu Code [3][3] -->
+            <div class="meta-row state-code-row">
+              <div class="meta-field-cell full-width tn-code-cell">
+                <span class="label">TAMIL NADU CODE :</span>
+                <div class="code-boxes">
+                  <input type="text" id="stateCode1" class="code-box-input" value="3" maxlength="1">
+                  <input type="text" id="stateCode2" class="code-box-input" value="3" maxlength="1">
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. LINE ITEMS TABLE -->
+        <section class="invoice-table-section">
+          <table class="invoice-table" id="itemsTable">
+            <thead>
+              <tr class="table-header-row">
+                <th class="col-sno" rowspan="2">S.No.</th>
+                <th class="col-particulars" rowspan="2">Particulars</th>
+                <th class="col-hsn" rowspan="2">HSN<br>Code</th>
+                <th class="col-qty" rowspan="2">Qty</th>
+                <th class="col-unit-rate" colspan="2">Unit Rate</th>
+                <th class="col-amount" colspan="2">Amount</th>
+                <th class="col-action no-print" rowspan="2"></th>
+              </tr>
+              <tr class="table-sub-header-row">
+                <th class="sub-col rs-col">Rs.</th>
+                <th class="sub-col ps-col">Ps.</th>
+                <th class="sub-col rs-col">Rs.</th>
+                <th class="sub-col ps-col">Ps.</th>
+              </tr>
+            </thead>
+            <tbody id="itemsTableBody">
+              <!-- Dynamic Rows inserted here by JS -->
+            </tbody>
+            <!-- Ruled spacer rows for authentic paper bill look -->
+            <tbody id="fillerRowsBody" class="filler-tbody">
+              <!-- Spacer rows auto-rendered by JS to maintain fixed visual sheet height -->
+            </tbody>
+          </table>
+
+          <!-- Table Row Toolbar (Hidden in Print) -->
+          <div class="table-row-actions no-print">
+            <button type="button" id="btnAddRow" class="btn btn-sm btn-outline">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              Add Item Row
+            </button>
+            <span class="row-hint">Tip: Enter Qty &amp; Unit Rate for automatic line amount calculation</span>
+          </div>
+        </section>
+
+        <!-- 4. BOTTOM SUMMARY & BANK BLOCK (Split 3-Column Layout) -->
+        <section class="invoice-bottom-grid">
+          
+          <!-- Column 1: Terms, Declaration & Words -->
+          <div class="bottom-col terms-col">
+            <div class="payment-days-row">
+              <span class="label">Payment Within</span>
+              <input type="number" id="paymentDays" class="field-edit inline-number-field" value="30" min="0" max="180">
+              <span class="label">days.</span>
+            </div>
+
+            <div class="terms-block">
+              <div class="terms-title">Terms &amp; Conditions :</div>
+              <ol class="terms-list">
+                <li>Our responsibility ceases on delivery of goods to carriers.</li>
+                <li>Payment strictly as per terms. Otherwise 18% interest will be charged from the date of invoice thereof.</li>
+                <li>Any complaint in respect of this bill must be made within 7 days from the date of receipt thereof.</li>
+              </ol>
+            </div>
+
+            <div class="declaration-block">
+              Certified that particulars given above are true and correct and the amount indicated represents the price actually charged and that there is no flow of additional consideration directly or indirectly from the buyer.
+            </div>
+
+            <!-- Invoice Total (in words) Box -->
+            <div class="amount-in-words-box">
+              <div class="words-title">Invoice Total (in words)</div>
+              <div class="words-content">
+                <span class="rupees-tag">Rupees :</span>
+                <textarea id="amountInWords" class="words-textarea" rows="2" spellcheck="false" placeholder="Zero Rupees only"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 2: Bank Details -->
+          <div class="bottom-col bank-col">
+            <div class="bank-details-card">
+              <div class="bank-header">BANK DETAILS</div>
+              <div class="bank-name">HDFC BANK</div>
+              <div class="bank-row">
+                <span class="label">A/C No. :</span>
+                <span class="val bank-mono">50200082300631</span>
+              </div>
+              <div class="bank-row">
+                <span class="label">IFSC :</span>
+                <span class="val bank-mono">HDFC0000445</span>
+              </div>
+              <div class="jurisdiction-footer">
+                Subject to Tirupur Jurisdiction
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 3: Calculation Summary Table -->
+          <div class="bottom-col summary-calc-col">
+            <div class="calc-table">
+              
+              <!-- Sub Total Row -->
+              <div class="calc-row">
+                <div class="calc-label">TOTAL</div>
+                <div class="calc-amount-split">
+                  <div class="calc-rs" id="subTotalRs">0</div>
+                  <div class="calc-ps" id="subTotalPs">00</div>
+                </div>
+              </div>
+
+              <!-- SGST Row -->
+              <div class="calc-row">
+                <div class="calc-label tax-label">
+                  <span>Add. S.G.S.T</span>
+                  <div class="tax-rate-input-wrap">
+                    <input type="number" id="sgstPercent" class="tax-percent-input" value="2.5" step="0.01" min="0">
+                    <span class="percent-sign">%</span>
+                  </div>
+                </div>
+                <div class="calc-amount-split">
+                  <div class="calc-rs" id="sgstAmountRs">0</div>
+                  <div class="calc-ps" id="sgstAmountPs">00</div>
+                </div>
+              </div>
+
+              <!-- CGST Row -->
+              <div class="calc-row">
+                <div class="calc-label tax-label">
+                  <span>Add. C.G.S.T</span>
+                  <div class="tax-rate-input-wrap">
+                    <input type="number" id="cgstPercent" class="tax-percent-input" value="2.5" step="0.01" min="0">
+                    <span class="percent-sign">%</span>
+                  </div>
+                </div>
+                <div class="calc-amount-split">
+                  <div class="calc-rs" id="cgstAmountRs">0</div>
+                  <div class="calc-ps" id="cgstAmountPs">00</div>
+                </div>
+              </div>
+
+              <!-- ROUND OFF Row -->
+              <div class="calc-row">
+                <div class="calc-label">ROUND OFF</div>
+                <div class="calc-amount-split">
+                  <div class="calc-rs" id="roundOffRs">-</div>
+                  <div class="calc-ps" id="roundOffPs"></div>
+                </div>
+              </div>
+
+              <!-- INVOICE TOTAL Row -->
+              <div class="calc-row grand-total-row">
+                <div class="calc-label">INVOICE TOTAL</div>
+                <div class="calc-amount-split">
+                  <div class="calc-rs" id="grandTotalRs">0</div>
+                  <div class="calc-ps" id="grandTotalPs">00</div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </section>
+
+        <!-- 5. SIGNATURE FOOTER -->
+        <footer class="invoice-footer">
+          <div class="footer-left">
+            <div class="sig-space"></div>
+            <div class="sig-text">
+              <div>Receiver's Signature</div>
+              <div class="company-seal-text">Company Seal</div>
+            </div>
+          </div>
+          <div class="footer-center">
+            <span class="eoe-text">E. &amp; O. E.</span>
+          </div>
+          <div class="footer-right">
+            <div class="for-company-title">For Printzone</div>
+            <div class="sig-space physical-sig-box">
+              <!-- Blank space for authorized physical stamp and signature -->
+            </div>
+            <div class="auth-sig-label">Authorised Signatory</div>
+          </div>
+        </footer>
+
+      </div><!-- /.invoice-outer-border -->
+    </div><!-- /.invoice-sheet -->
+
+  </main>
+
+  <!-- SAVED INVOICES HISTORY DRAWER (Modal / Slide-Over) -->
+  <aside id="historyDrawer" class="history-drawer no-print" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <h2>Invoice History</h2>
+        <span class="drawer-subtitle">Saved locally in browser</span>
+      </div>
+      <button type="button" id="btnCloseDrawer" class="btn-close" aria-label="Close Drawer">&times;</button>
+    </div>
+
+    <!-- Drawer Toolbar -->
+    <div class="drawer-toolbar">
+      <input type="text" id="historySearchInput" class="drawer-search" placeholder="Search by Bill #, Client, Date...">
+      <div class="backup-actions">
+        <button type="button" id="btnExportJson" class="btn btn-xs btn-outline" title="Download backup of all saved bills">
+          Export JSON
+        </button>
+        <label for="importJsonFile" class="btn btn-xs btn-outline" title="Restore invoices from JSON">
+          Import JSON
+        </label>
+        <input type="file" id="importJsonFile" accept=".json" style="display:none;">
+      </div>
+    </div>
+
+    <!-- History List -->
+    <div class="drawer-body">
+      <div id="historyListContainer" class="history-list">
+        <!-- Rendered by JS -->
+      </div>
+    </div>
+  </aside>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toastContainer" class="toast-container no-print" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
